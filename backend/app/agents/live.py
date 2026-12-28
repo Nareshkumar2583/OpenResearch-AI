@@ -5,6 +5,7 @@ import re
 import httpx
 
 from app.search import STOP_WORDS, keywords
+from .comparison import build_comparison_table
 from .fact_checker import normalize
 
 
@@ -158,5 +159,8 @@ class EvidenceWriter:
                 lines.append("Local AI interpretation (unverified)\n" + part["claim"])
         if state["search_results"]:
             lines.append("These excerpts are from indexed abstracts. Check the linked papers for context.")
-        return dict(final_report="\n\n".join(lines) or "No sources found. No answer generated.",
-                    execution_status="completed")
+        return dict(
+            final_report="\n\n".join(lines) or "No sources found. No answer generated.",
+            evidence_table=build_comparison_table(state["search_results"]),
+            execution_status="completed",
+        )

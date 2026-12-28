@@ -11,6 +11,7 @@ class State(TypedDict, total=False):
     search_results: list[dict]
     research_findings: list[list[str]]
     verification_results: list[dict]
+    evidence_table: list[dict]
     final_report: str
     execution_status: str
     error_message: str | None
@@ -28,7 +29,7 @@ LABELS = {"web": "Internet · Academic abstracts", "ollama": "Local AI · Unveri
 def initial(query, mode="mock", warning=None, research_id=None) -> State:
     return State(research_id=research_id or str(uuid4()), query=query, research_plan="",
                  search_queries=[], search_results=[], research_findings=[], verification_results=[],
-                 final_report="", execution_status="running", error_message=None,
+                 evidence_table=[], final_report="", execution_status="running", error_message=None,
                  iteration_count=0, execution_mode=mode, warning=warning,
                  created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                  label=LABELS.get(mode, "DEMO DATA"))

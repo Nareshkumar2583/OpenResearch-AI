@@ -1,4 +1,5 @@
 from .base import GenerativeAgent
+from .comparison import build_comparison_table
 
 
 class Writer(GenerativeAgent):
@@ -19,4 +20,9 @@ class Writer(GenerativeAgent):
             state, "Suggest one follow-up question without adding factual claims. " + " ".join(lines),
             sample)
         lines.append("Suggested next step (unverified): " + advice)
-        return dict(final_report="\n".join(lines), warning=warning, execution_status="completed")
+        return dict(
+            final_report="\n".join(lines),
+            evidence_table=build_comparison_table(state["search_results"]),
+            warning=warning,
+            execution_status="completed",
+        )

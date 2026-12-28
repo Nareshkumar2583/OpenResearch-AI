@@ -16,6 +16,8 @@ button:disabled{opacity:.5}summary{cursor:pointer;padding:10px 0}p{white-space:p
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .actions button{background:white;color:#145c50;border-color:#abc0ba;padding:8px 12px;font-size:14px}
 .actions button:hover{background:#eef3f0}
+.table-wrap{overflow-x:auto;margin:12px 0}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border:1px solid #d7ded7;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f6f7f1;color:#153632}
 </style>
 <body>
 <strong>RESEARCH WORKSPACE</strong>
@@ -84,6 +86,19 @@ function toMarkdown(item){
   })
  }
  if(item.report)lines.push('','## 04 · Writer','',item.report)
+ if((item.evidence_table||[]).length){
+  lines.push('','## 05 · Evidence Comparison','','| Source | Focus | Intervention | Reported Outcome | Caveats |','|---|---|---|---|---|')
+  item.evidence_table.forEach(r=>{
+   const esc=v=>String(v||'').replace(/\|/g,'\\|').replace(/\n/g,' ')
+   lines.push(`| ${esc(r.source)} | ${esc(r.focus)} | ${esc(r.intervention)} | ${esc(r.outcome)} | ${esc(r.caveats)} |`)
+  })
+ }
+ return lines.join('\n')
+}
+function toCsv(rows){
+ const esc=v=>`"${String(v||'').replace(/"/g,'""')}"`
+ const lines=[['Source','URL','Focus','Intervention','Reported Outcome','Caveats'].map(esc).join(',')]
+ rows.forEach(r=>lines.push([r.source,r.url||'',r.focus,r.intervention,r.outcome,r.caveats].map(esc).join(',')))
  return lines.join('\n')
 }
 function toBibtex(item){
@@ -132,7 +147,30 @@ function display(item){
  jsonBtn.onclick=()=>downloadFile(`openresearch-${item.research_id||'report'}.json`,JSON.stringify(item,null,2),'application/json')
  const bibBtn=document.createElement('button');bibBtn.type='button';bibBtn.textContent='Export BibTeX'
  bibBtn.onclick=()=>downloadFile(`openresearch-${item.research_id||'sources'}.bib`,toBibtex(item),'application/x-bibtex')
- actions.append(copyBtn,jsonBtn,bibBtn);card.append(actions)
+ actions.append(copyBtn,jsonBtn,bibBtn)
+ if((item.evidence_table||[]).length){
+  const h=document.createElement('b');h.textContent='05 · Evidence Comparison'
+  const wrap=document.createElement('div');wrap.className='table-wrap'
+  const tbl=document.createElement('table')
+  const thead=document.createElement('thead'),tr=document.createElement('tr')
+  for(const col of ['Source','Focus','Intervention','Reported Outcome','Caveats']){
+   const th=document.createElement('th');th.textContent=col;tr.append(th)
+  }
+  thead.append(tr)
+  const tbody=document.createElement('tbody')
+  for(const r of item.evidence_table){
+   const row=document.createElement('tr')
+   for(const key of ['source','focus','intervention','outcome','caveats']){
+    const td=document.createElement('td');td.textContent=r[key]||'';row.append(td)
+   }
+   tbody.append(row)
+  }
+  tbl.append(thead,tbody);wrap.append(tbl);card.append(h,wrap)
+  const csvBtn=document.createElement('button');csvBtn.type='button';csvBtn.textContent='Export CSV'
+  csvBtn.onclick=()=>downloadFile(`openresearch-${item.research_id||'comparison'}.csv`,toCsv(item.evidence_table),'text/csv')
+  actions.append(csvBtn)
+ }
+ card.append(actions)
  return card
 }
 async function readError(res){

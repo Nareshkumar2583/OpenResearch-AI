@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from .models import Research, ResearchResult, ResearchSource
+from ..agents.comparison import build_comparison_table
 from ..graph.state import initial, public
 
 
@@ -16,11 +17,12 @@ def serialize(row):
     if result:
         if result.final_report.startswith("DEMO DATA"):
             state["label"] = "DEMO DATA"
+        sources = [dict(title=s.title, url=s.url, snippet=s.snippet) for s in result.sources]
         state.update(research_plan=result.research_plan, final_report=result.final_report,
                      research_findings=result.research_findings,
                      verification_results=result.verification_results,
-                     search_results=[dict(title=s.title, url=s.url, snippet=s.snippet)
-                                     for s in result.sources])
+                     search_results=sources,
+                     evidence_table=build_comparison_table(sources))
     return public(state)
 
 
