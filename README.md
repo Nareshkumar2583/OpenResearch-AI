@@ -1,5 +1,9 @@
 # OpenResearch AI
 
+[![CI](https://github.com/Nareshkumar2583/OpenResearch-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Nareshkumar2583/OpenResearch-AI/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 A lightweight, local-first multi-agent research workspace built with **FastAPI**, **LangGraph**, **SQLite**, and optional **Ollama** + **OpenAlex / Crossref / Semantic Scholar** search.
 
 Designed to be **zero-config out of the box**—run offline demos, query live scholarly abstracts, or synthesize answers locally without external databases or paid API keys.
