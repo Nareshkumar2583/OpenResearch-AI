@@ -1,0 +1,18 @@
+services:
+  airflow:
+    profiles: [airflow]
+    image: apache/airflow:2.10.5-python3.11
+    command: ["bash", "-c", "airflow db migrate && exec airflow scheduler"]
+    cpus: 1.0
+    mem_limit: 2g
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      PYTHONPATH: /opt/research
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./app:/opt/research/app:ro
+      - ./backend:/opt/research/backend:ro
+      - ./data/scheduled:/opt/airflow/output

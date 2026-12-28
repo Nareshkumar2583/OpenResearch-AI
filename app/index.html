@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenResearch AI · Research workspace</title>
+<style>
+body{max-width:760px;margin:7vh auto;padding:0 5%;font:16px/1.55 system-ui;color:#153632;background:#f6f7f1}
+h1{font:clamp(36px,6vw,60px) Georgia;margin:20px 0}
+strong{color:#914414}form,article{background:white;padding:24px;border:1px solid #d7ded7;border-radius:14px;margin:20px 0}
+input,button,select{font:inherit;padding:12px;border:1px solid #abc0ba;border-radius:8px}
+select{width:100%;background:white;margin-top:6px}a{color:#146056;display:block;margin:10px 0;overflow-wrap:anywhere}
+small{display:block;margin:10px 0 20px;color:#415955}
+input{width:100%;box-sizing:border-box;margin:10px 0}button{background:#145c50;color:white;cursor:pointer}
+button:disabled{opacity:.5}summary{cursor:pointer;padding:10px 0}p{white-space:pre-wrap;overflow-wrap:anywhere}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.steps span{padding:4px 10px;border-radius:999px;font-size:13px;border:1px solid #d7ded7;background:white;color:#415955}
+.steps span.active{border-color:#145c50;background:#e6f1ee;color:#145c50;font-weight:600}
+.steps span.done{border-color:#145c50;background:#145c50;color:white}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.actions button{background:white;color:#145c50;border-color:#abc0ba;padding:8px 12px;font-size:14px}
+.actions button:hover{background:#eef3f0}
+</style>
+<body>
+<strong>RESEARCH WORKSPACE</strong>
+<h1>OpenResearch AI</h1>
+<form><label>Research mode
+<select id="mode">
+<option value="mock">Offline demo · DEMO DATA</option>
+<option value="web">Internet · Academic search</option>
+<option value="ollama">Local AI · Ollama</option>
+<option value="ollama_web">Internet + Ollama</option>
+</select></label>
+<small id="privacy"></small>
+<label>Research question
+<input required maxlength="180" placeholder="How can demand forecasting reduce food waste?"></label>
+<button>Run research →</button></form>
+<div role="status"></div><div class="steps" hidden></div><main></main>
+<h2>Local history</h2><section></section>
+<script>
+const $=s=>document.querySelector(s)
+let model='configured model'
+let serverNotice=''
+const STAGES=[['planner','01 · Planner'],['researcher','02 · Researcher'],['fact_checker','03 · Fact Checker'],['writer','04 · Writer']]
+function describe(){
+ const m=$('#mode').value
+ const base=m==='mock'?'Fictional examples only. No internet or model required.':
+ (m.includes('web')?'Sends question keywords to OpenAlex and, if needed, Crossref/Semantic Scholar. Returns up to three linked excerpts. ':'No internet search. ')+
+ (m.includes('ollama')?'Requires a running local Ollama server with '+model+'. AI answers are unverified.':'No AI model required.')
+ $('#privacy').textContent=serverNotice&&m.includes('ollama')?base+' Notice: '+serverNotice:base
+}
+let selected=false
+$('#mode').onchange=()=>{selected=true;describe()}
+describe()
+fetch('/api/v1/options').then(r=>r.json()).then(o=>{
+ model=o.model||model
+ serverNotice=o.warning||''
+ const requested=new URLSearchParams(location.search).get('mode')
+ if(!selected)$('#mode').value=['mock','web','ollama','ollama_web'].includes(requested)?requested:o.mode
+ describe()
+}).catch(describe)
+function renderSteps(current){
+ const box=$('.steps')
+ box.hidden=false
+ const idx=STAGES.findIndex(([k])=>k===current)
+ box.replaceChildren(...STAGES.map(([k,label],i)=>{
+  const s=document.createElement('span')
+  s.textContent=label
+  if(current==='done'||(idx>=0&&i<=idx))s.className='done'
+  else if(idx>=0&&i===idx+1)s.className='active'
+  return s
+ }))
+}
+function formatSource(s,i){
+ const meta=[...(s.authors||[]).slice(0,2),s.year,s.venue,s.provider].filter(Boolean).join(' · ')
+ return '['+(i+1)+'] '+s.title+(meta?' ('+meta+')':'')+'\n'+s.snippet
+}
+function toMarkdown(item){
+ const lines=[`# ${item.topic}`,'',`- Label: ${item.label}`,`- Status: ${item.execution_status}`,`- Iterations: ${item.iteration_count ?? item.iterations ?? 0}`]
+ if(item.warning)lines.push(`- Notice: ${item.warning}`)
+ if(item.plan)lines.push('','## 01 · Planner','',item.plan)
+ if((item.search_results||[]).length){
+  lines.push('','## 02 · Sources','')
+  item.search_results.forEach((s,i)=>{
+   const title=s.url?`[${s.title}](${s.url})`:s.title
+   const meta=[...(s.authors||[]).slice(0,2),s.year,s.venue].filter(Boolean).join(' · ')
+   lines.push(`${i+1}. **${title}**${meta?' ('+meta+')':''} — ${s.snippet}`)
+  })
+ }
+ if(item.report)lines.push('','## 04 · Writer','',item.report)
+ return lines.join('\n')
+}
+function toBibtex(item){
+ return (item.search_results||[]).map((s,i)=>{
+  const key='ref'+(i+1)+'_'+(s.year||'nd')
+  const authors=(s.authors||[]).join(' and ')
+  const fields=[`  title = {${s.title}}`]
+  if(authors)fields.push(`  author = {${authors}}`)
+  if(s.year)fields.push(`  year = {${s.year}}`)
+  if(s.venue)fields.push(`  journal = {${s.venue}}`)
+  if(s.url)fields.push(`  url = {${s.url}}`)
+  return `@article{${key},\n${fields.join(',\n')}\n}`
+ }).join('\n\n')||'% No external sources in this review.'
+}
+function downloadFile(name,content,type){
+ const blob=new Blob([content],{type})
+ const url=URL.createObjectURL(blob)
+ const a=document.createElement('a')
+ a.href=url;a.download=name;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url)
+}
+function display(item){
+ const card=document.createElement('article')
+ const demo=item.label==='DEMO DATA'
+ const checks=(item.verification_results||[]).map(v=>v.status+' · '+v.claims.map(c=>(demo?c.claim+' ':'')+(c.references.length?'['+c.references.join(', ')+']':'(no match)')).join(' ')).join('\n')
+ const notes=demo?(item.results||[]).join('\n\n'):(item.search_results||[]).map(formatSource).join('\n\n')
+ for(const [title,value] of [[item.label,item.topic],['Supervisor',item.error_message||item.execution_status],['Provider notice',item.warning],['01 · Planner',item.plan],['02 · Researcher',notes],['03 · Fact checker',checks],['04 · Writer',item.report]]){
+ if(!value)continue
+ const h=document.createElement('b'),p=document.createElement('p')
+ h.textContent=title;p.textContent=value;card.append(h,p)
+ }
+ ;(item.search_results||[]).forEach((source,i)=>{
+ if(!source.url?.startsWith('https://'))return
+ const a=document.createElement('a')
+ a.href=source.url;a.rel='noopener noreferrer';a.target='_blank'
+ a.textContent='['+(i+1)+'] '+source.title+' ↗';card.append(a)
+ })
+ const actions=document.createElement('div');actions.className='actions'
+ const copyBtn=document.createElement('button');copyBtn.type='button';copyBtn.textContent='Copy Markdown'
+ copyBtn.onclick=async()=>{
+  try{
+   await navigator.clipboard.writeText(toMarkdown(item))
+   $('div[role=status]').textContent='Copied Markdown report to clipboard.'
+  }catch{$('div[role=status]').textContent='Unable to copy to clipboard.'}
+ }
+ const jsonBtn=document.createElement('button');jsonBtn.type='button';jsonBtn.textContent='Export JSON'
+ jsonBtn.onclick=()=>downloadFile(`openresearch-${item.research_id||'report'}.json`,JSON.stringify(item,null,2),'application/json')
+ const bibBtn=document.createElement('button');bibBtn.type='button';bibBtn.textContent='Export BibTeX'
+ bibBtn.onclick=()=>downloadFile(`openresearch-${item.research_id||'sources'}.bib`,toBibtex(item),'application/x-bibtex')
+ actions.append(copyBtn,jsonBtn,bibBtn);card.append(actions)
+ return card
+}
+async function readError(res){
+ if(res.status===429)return 'Another review is running. Try again shortly.'
+ try{
+  const body=await res.json()
+  if(typeof body.detail==='string')return body.detail
+  if(body.detail&&typeof body.detail.message==='string')return body.detail.message
+  if(Array.isArray(body.detail)&&body.detail[0]?.msg)return body.detail[0].msg
+ }catch{}
+ return 'Review failed. Check the topic and local history file.'
+}
+async function refresh(){
+ const response=await fetch('/history')
+ if(!response.ok)throw Error('Unable to read local history.')
+ $('section').replaceChildren(...(await response.json()).map(item=>{
+ const d=document.createElement('details'),s=document.createElement('summary')
+ s.textContent=new Date(item.created).toLocaleString()+' · '+item.label+' · '+item.topic
+ d.append(s);d.ontoggle=()=>{if(d.open&&d.children.length===1)d.append(display(item))}
+ return d
+ }))
+}
+async function runStream(payload){
+ const res=await fetch('/research/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ if(!res.ok)throw Error(await readError(res))
+ if(!res.body)throw Error('Streaming unavailable.')
+ const reader=res.body.getReader(),decoder=new TextDecoder()
+ let buffer='',resultItem=null
+ while(true){
+  const {value,done}=await reader.read()
+  if(done)break
+  buffer+=decoder.decode(value,{stream:true})
+  const parts=buffer.split('\n\n')
+  buffer=parts.pop()
+  for(const part of parts){
+   let event='message',data=''
+   for(const line of part.split('\n')){
+    if(line.startsWith('event:'))event=line.slice(6).trim()
+    else if(line.startsWith('data:'))data+=line.slice(5).trim()
+   }
+   if(!data)continue
+   const msg=JSON.parse(data)
+   if(event==='stage'){
+    renderSteps(msg.stage)
+    $('div[role=status]').textContent=`Running ${msg.stage} (round ${msg.iteration_count||0})…`
+   }else if(event==='error'){
+    throw Error(msg.message||'Review failed.')
+   }else if(event==='result'){
+    resultItem=msg
+   }
+  }
+ }
+ return resultItem
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ $('button').disabled=true;$('div[role=status]').textContent='Researching…';renderSteps('started')
+ try{
+  const item=await runStream({topic:$('input').value,mode:$('#mode').value})
+  if(!item)throw Error('No result received.')
+  renderSteps('done')
+  $('main').replaceChildren(display(item));$('div[role=status]').textContent=''
+  await refresh()
+ }catch(err){$('div[role=status]').textContent=err.message}finally{$('button').disabled=false}
+}
+refresh().catch(err=>$('div[role=status]').textContent=err.message)
+</script></body></html>
